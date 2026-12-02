@@ -44,6 +44,7 @@ main{padding:18px max(4vw,12px) 60px;max-width:1240px;margin:auto}
 .s-ready .tag{background:var(--okS);color:var(--ok)}
 .s-dirty{border-color:var(--cor)}.s-dirty .tag{background:var(--corS);color:var(--cor)}
 .s-maint .tag{background:var(--line);color:var(--mut)}
+.cal td.flh{background:var(--indS);color:var(--ind);font-weight:700;height:30px;text-align:start;padding:4px 10px}.flt{margin:14px 0 8px;color:var(--ind)}
 .alert{padding:10px 12px;border-radius:10px;background:var(--corS);color:var(--ink);margin-bottom:8px;font-size:15px}
 .alert.i{background:var(--indS)}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -141,6 +142,7 @@ const live=x=>!x.x;
 const paid=b=>sum((b.pays||[]).filter(live),p=>p.amt);
 const bal=b=>b.st==='x'?0:(+b.total||0)-paid(b);
 const occ=uid=>S.bookings.find(b=>b.unit===uid&&b.st==='in');
+const FLN={'1':'الطابق الأول','2':'الطابق الثاني','3':'الطابق الثالث','4':'الطابق الرابع','0':'الطابق الأرضي'};const flName=f=>FLN[String(f)]||('الطابق '+f);const floors=()=>[...new Set(S.units.map(u=>String(u.floor)))].sort();
 const svcs=()=>(S.set&&S.set.services)||[{ar:'فطور',fr:'Petit-déjeuner',p:0},{ar:'غداء',fr:'Déjeuner',p:0},{ar:'عشاء',fr:'Dîner',p:0}];
 const rates=t=>(S.set&&S.set.rates&&S.set.rates[t])||DEF[t]||{d:0,w:0,m:0};
 const rateFor=(t,n)=>{const r=rates(t);return n>=30?r.m:n>=7?r.w:r.d};
@@ -170,7 +172,7 @@ function vHome(){
  dep.forEach(b=>al+=`<div class="alert" data-b="${esc(b.id)}">موعد خروج: ${esc(b.gname)} — ${esc(unit(b.unit).name)}${b.to<t?' (متأخر '+diff(b.to,t)+' يوم)':''}</div>`);
  arr.forEach(b=>al+=`<div class="alert i" data-b="${esc(b.id)}">وصول متوقع: ${esc(b.gname)} — ${esc(unit(b.unit).name)}${b.from<t?' (منذ '+diff(b.from,t)+' يوم ولم يسجل دخوله)':''}</div>`);
  due.forEach(b=>al+=`<div class="alert" data-b="${esc(b.id)}">مبلغ متبقٍ على ${esc(b.gname)}: ${fmt(bal(b))}</div>`);
- if(S.admin&&S.fin){const d=+S.fin.day||13,now=new Date(),nx=new Date(now.getFullYear(),now.getMonth()+(now.getDate()>d?1:0),d),k=ds(nx),left=diff(t,k);
+ if(S.owner&&S.fin){const d=+S.fin.day||13,now=new Date(),nx=new Date(now.getFullYear(),now.getMonth()+(now.getDate()>d?1:0),d),k=ds(nx),left=diff(t,k);
   if(mon(k)>=S.fin.start&&mon(k)<=S.fin.end&&left<=10)al+=`<div class="alert">قسط البنك ${fmt(S.fin.inst)} بعد ${left} يوم (${k})</div>`}
  return `<div class="kpis">
  <div class="kpi"><span>مشغولة الآن</span><b>${inn.length} / ${S.units.length}</b></div>
@@ -178,14 +180,15 @@ function vHome(){
  <div class="kpi"><span>دخل هذا الشهر</span><b>${fmt(monthIn)}</b></div>
  <div class="kpi"><span>في صندوق المكتب</span><b>${fmt(boxBal())}</b></div></div>
  ${al?`<div class="card"><h3>تنبيهات اليوم</h3>${al}</div>`:''}
- <div class="card"><h2>لوحة الوحدات</h2>${S.units.length?`<div class="keys">${S.units.map(u=>{const s=ustate(u),b=occ(u.id);return `<button class="key s-${s}" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><small>${esc(TYPES[u.type]||'')} · الطابق ${esc(u.floor)}</small><span class="tag">${s==='in'?'مشغولة':ST[s]}</span>${b?`<small>${esc(b.gname)}</small><small>حتى ${esc(b.to.slice(8)+'/'+b.to.slice(5,7))}</small>`:''}</button>`}).join('')}</div>`:'<p class="muted">لا توجد وحدات بعد. أضفها من الإعدادات.</p>'}</div>`;
+ <div class="card"><h2>لوحة الوحدات</h2>${S.units.length?floors().map(f=>`<h3 class="flt">${esc(flName(f))}</h3><div class="keys">${S.units.filter(u=>String(u.floor)===f).map(u=>{const s=ustate(u),b=occ(u.id);return `<button class="key s-${s}" data-u="${esc(u.id)}"><b>${esc(u.name)}</b><small>${esc(TYPES[u.type]||'')} · الطابق ${esc(u.floor)}</small><span class="tag">${s==='in'?'مشغولة':ST[s]}</span>${b?`<small>${esc(b.gname)}</small><small>حتى ${esc(b.to.slice(8)+'/'+b.to.slice(5,7))}</small>`:''}</button>`}).join('')}</div>`).join(''):'<p class="muted">لا توجد وحدات بعد. أضفها من الإعدادات.</p>'}</div>`;
 }
 function vCal(){
  const N=14,days=[...Array(N)].map((_,i)=>addD(S.cal,i)),t=today(),end=days[N-1];
  const dn=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
- let rows=S.units.map(u=>{let h=`<td class="u">${esc(u.name)}</td>`;for(let i=0;i<N;){const d=days[i];const b=S.bookings.find(b=>b.unit===u.id&&b.st!=='x'&&b.from<=d&&b.to>d);
+ const row=u=>{let h=`<td class="u">${esc(u.name)}</td>`;for(let i=0;i<N;){const d=days[i];const b=S.bookings.find(b=>b.unit===u.id&&b.st!=='x'&&b.from<=d&&b.to>d);
   if(b){const span=Math.min(diff(d,b.to),N-i);h+=`<td colspan="${span}"><span class="bk b-${b.st}" data-b="${esc(b.id)}">${esc(b.gname)}</span></td>`;i+=span}
-  else{h+=`<td class="e" data-act="newb" data-u="${esc(u.id)}" data-d="${d}"></td>`;i++}}return `<tr>${h}</tr>`}).join('');
+  else{h+=`<td class="e" data-act="newb" data-u="${esc(u.id)}" data-d="${d}"></td>`;i++}}return `<tr>${h}</tr>`};
+ let rows=floors().map(f=>`<tr><td class="u flh" colspan="${N+1}">${esc(flName(f))}</td></tr>`+S.units.filter(u=>String(u.floor)===f).map(row).join('')).join('');
  return `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">التقويم</h2><div class="row"><button class="g sm" data-cal="-7">→ أسبوع</button><button class="g sm" data-cal="0">اليوم</button><button class="g sm" data-cal="7">أسبوع ←</button></div></div>
  <p class="muted">اضغط على خانة فارغة لإضافة حجز، أو على حجز لفتحه. <span class="pill p-res">محجوز</span> <span class="pill p-in">مقيم</span> <span class="pill">غادر</span></p>
  <div class="scroll"><table class="cal"><tr><th class="u">الوحدة</th>${days.map(d=>{const x=new Date(d+'T00:00:00');return `<th class="${d===t?'td':''}">${dn[x.getDay()]}<br>${x.getDate()}/${x.getMonth()+1}</th>`}).join('')}</tr>${rows}</table></div></div>`;
@@ -234,11 +237,11 @@ function vRep(){
  const m=S.rm,[y,mo]=m.split('-').map(Number),nd=new Date(y,mo,0).getDate(),d0=m+'-01',d1=addD(d0,nd);
  const inc=S.bookings.flatMap(b=>(b.pays||[]).filter(p=>live(p)&&mon(p.d)===m).map(p=>({...p,u:b.unit})));
  const ex=sum(monthExp(m),x=>x.amt),wp=sum(S.wpay.filter(p=>live(p)&&mon(p.d)===m),p=>p.amt);
- const inst=S.fin&&m>=S.fin.start&&m<=S.fin.end?+S.fin.inst||0:0,I=sum(inc,p=>p.amt),net=I-ex-wp-inst;
+ const inst=S.owner&&S.fin&&m>=S.fin.start&&m<=S.fin.end?+S.fin.inst||0:0,I=sum(inc,p=>p.amt),net=I-ex-wp-inst;
  const per=S.units.map(u=>{let n=0;S.bookings.filter(b=>b.unit===u.id&&b.st!=='x').forEach(b=>{const a=b.from>d0?b.from:d0,z=b.to<d1?b.to:d1;n+=Math.max(0,diff(a,z))});const r=sum(inc.filter(p=>p.u===u.id),p=>p.amt);return {u,n,r}});
  const tn=sum(per,x=>x.n),occp=S.units.length?tn/(S.units.length*nd)*100:0;
  return `<div class="row" style="margin-bottom:14px"><label style="margin:0">الشهر<input type="month" class="rm" value="${m}"></label></div>
- <div class="kpis"><div class="kpi"><span>الدخل</span><b>${fmt(I)}</b></div><div class="kpi"><span>المصاريف</span><b>${fmt(ex)}</b></div><div class="kpi"><span>رواتب العمال</span><b>${fmt(wp)}</b></div><div class="kpi"><span>قسط البنك</span><b>${fmt(inst)}</b></div><div class="kpi"><span>الصافي</span><b style="color:${net<0?'var(--cor)':'var(--ok)'}">${fmt(net)}</b></div><div class="kpi"><span>نسبة الإشغال</span><b>${occp.toFixed(0)}%</b></div></div>
+ <div class="kpis"><div class="kpi"><span>الدخل</span><b>${fmt(I)}</b></div><div class="kpi"><span>المصاريف</span><b>${fmt(ex)}</b></div><div class="kpi"><span>رواتب العمال</span><b>${fmt(wp)}</b></div>${S.owner?`<div class="kpi"><span>قسط البنك</span><b>${fmt(inst)}</b></div>`:''}<div class="kpi"><span>${S.owner?'الصافي':'الصافي قبل الأقساط'}</span><b style="color:${net<0?'var(--cor)':'var(--ok)'}">${fmt(net)}</b></div><div class="kpi"><span>نسبة الإشغال</span><b>${occp.toFixed(0)}%</b></div></div>
  <div class="card"><h3>أداء كل وحدة</h3><table class="stack"><thead><tr><th>الوحدة</th><th>الإشغال</th><th class="n">ليالٍ</th><th class="n">الدخل</th><th class="n">متوسط الليلة</th></tr></thead><tbody>${per.map(x=>`<tr><td>${esc(x.u.name)}</td><td style="min-width:90px"><div class="bar"><i style="width:${x.n/nd*100}%"></i></div></td><td class="n">${x.n}/${nd}</td><td class="n">${fmt(x.r)}</td><td class="n">${x.n?fmt(x.r/x.n):'—'}</td></tr>`).join('')}</tbody></table></div>
  <div class="row" style="margin-bottom:14px"><button class="g" data-act="csvb">تصدير الحجوزات إلى Excel</button><button class="g" data-act="csve">تصدير المصاريف إلى Excel</button></div>
  <div class="card"><h3>الدخل حسب طريقة الدفع</h3>${METH.map(k=>{const v=sum(inc.filter(p=>p.m===k),p=>p.amt);return v?`<p>${k}: <b>${fmt(v)}</b></p>`:''}).join('')||'<p class="muted">لا دخل.</p>'}</div>`;
@@ -256,10 +259,10 @@ function vSet(){
  <label style="margin-top:10px">اسم الشقق (يظهر في الفاتورة)<input id="bname" value="${esc(st.name||'')}"></label>
  <button style="margin-top:10px" data-act="saveset">حفظ الأسعار والاسم</button></div>
  <div class="card"><h2>الوحدات</h2><table class="stack"><thead><tr><th>الاسم</th><th>النوع</th><th>الطابق</th><th></th></tr></thead><tbody>${S.units.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(TYPES[u.type]||'')}</td><td>${esc(u.floor)}</td><td><button class="sm g" data-eu="${esc(u.id)}">تعديل</button></td></tr>`).join('')}</tbody></table><button class="g" style="margin-top:10px" data-eu="">+ وحدة</button></div>
- <div class="card"><h2>قسط البنك</h2><div class="grid2"><label>المبلغ<input id="fi" inputmode="numeric" value="${esc(f.inst||'')}"></label><label>يوم الاقتطاع<input id="fd" inputmode="numeric" value="${esc(f.day||'')}"></label><label>أول شهر<input id="fs" type="month" value="${esc(f.start||'')}"></label><label>آخر شهر<input id="fe" type="month" value="${esc(f.end||'')}"></label></div><button style="margin-top:10px" data-act="savefin">حفظ</button></div>
+ ${S.owner?`<div class="card"><h2>قسط البنك</h2><div class="grid2"><label>المبلغ<input id="fi" inputmode="numeric" value="\${esc(f.inst||'')}"></label><label>يوم الاقتطاع<input id="fd" inputmode="numeric" value="\${esc(f.day||'')}"></label><label>أول شهر<input id="fs" type="month" value="\${esc(f.start||'')}"></label><label>آخر شهر<input id="fe" type="month" value="\${esc(f.end||'')}"></label></div><button style="margin-top:10px" data-act="savefin">حفظ</button></div>`:''}
  <div class="card"><h2>الخدمات الإضافية</h2><p class="muted">اترك السعر 0 إن لم يُحدَّد بعد، ولن يُسمح بإضافتها لحجز حتى تحدده.</p><table class="stack"><thead><tr><th>بالعربية</th><th>بالفرنسية</th><th>السعر</th></tr></thead><tbody>${[...svcs(),{ar:'',fr:'',p:''}].map((s,i)=>`<tr><td><input class="sv" data-i="${i}" data-k="ar" value="${esc(s.ar)}" placeholder="خدمة جديدة"></td><td><input class="sv" data-i="${i}" data-k="fr" value="${esc(s.fr)}" dir="ltr"></td><td><input class="sv" data-i="${i}" data-k="p" inputmode="numeric" value="${esc(s.p)}"></td></tr>`).join('')}</tbody></table><button style="margin-top:10px" data-act="savesvc">حفظ الخدمات</button></div>
  <div class="card"><h2>المستخدمون والصلاحيات</h2><p class="muted">"إدارة" ترى كل شيء. "استقبال" لا ترى المصاريف والعمال والتقارير والإعدادات. لا يُحذف مستخدم، بل يُوقف.</p>
- <table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الصلاحية</th><th>الحالة</th></tr></thead><tbody>${S.people.map(p=>`<tr><td>${esc(p.name)}${p.id===S.me?' (أنت)':''}</td><td dir="ltr">${esc(p.email)}</td><td>${p.id===S.me?'إدارة':`<select class="role" data-id="${esc(p.id)}"><option value="reception">استقبال</option><option value="admin" ${p.role==='admin'?'selected':''}>إدارة</option></select>`}</td><td>${p.id===S.me?'':`<button class="sm ${p.active===false?'':'g'}" data-act="ua" data-id="${esc(p.id)}">${p.active===false?'تفعيل':'إيقاف'}</button>`}</td></tr>`).join('')}</tbody></table>
+ <table class="stack"><thead><tr><th>الاسم</th><th>البريد</th><th>الصلاحية</th><th>الحالة</th></tr></thead><tbody>${S.people.map(p=>`<tr><td>${esc(p.name)}${p.id===S.me?' (أنت)':''}</td><td dir="ltr">${esc(p.email)}</td><td>${p.owner?'المالك':p.id===S.me?'إدارة':`<select class="role" data-id="${esc(p.id)}"><option value="reception">استقبال</option><option value="admin" ${p.role==='admin'?'selected':''}>إدارة</option></select>`}</td><td>${p.id===S.me||p.owner?'':`<button class="sm ${p.active===false?'':'g'}" data-act="ua" data-id="${esc(p.id)}">${p.active===false?'تفعيل':'إيقاف'}</button>`}</td></tr>`).join('')}</tbody></table>
  <h3 style="margin-top:14px">إضافة مستخدم</h3><div class="grid2"><label>الاسم<input id="nu_n"></label><label>البريد الإلكتروني<input id="nu_e" dir="ltr" inputmode="email"></label><label>كلمة السر (6 أحرف على الأقل)<input id="nu_p" dir="ltr"></label><label>الصلاحية<select id="nu_r"><option value="reception">استقبال</option><option value="admin">إدارة</option></select></label></div><button style="margin-top:10px" data-act="adduser">إنشاء الحساب</button></div>
  <div class="card"><h2>نسخة احتياطية</h2><p class="muted">تنزيل البيانات في ملفات تفتح في Excel.</p><div class="row"><button class="g" data-act="csvb">الحجوزات والدفعات</button><button class="g" data-act="csve">المصاريف</button><button class="g" data-act="csvw">دفعات العمال</button></div></div></div>`;
 }
@@ -277,7 +280,7 @@ function render(){
 function bookForm(b,pre={}){
  const isNew=!b;b=b||{unit:pre.u||(S.units[0]||{}).id,from:pre.d||today(),to:addD(pre.d||today(),1),gname:'',gphone:'',gid:'',note:'',st:'res'};
  open(`<h3>${isNew?'حجز جديد':'تعديل الحجز'}</h3><div class="grid2">
- <label>الوحدة<select id="fu">${S.units.map(u=>`<option value="${esc(u.id)}" ${u.id===b.unit?'selected':''}>${esc(u.name)} — ${esc(TYPES[u.type]||'')}</option>`).join('')}</select></label>
+ <label>الوحدة<select id="fu">${floors().map(f=>`<optgroup label="${esc(flName(f))}">${S.units.filter(u=>String(u.floor)===f).map(u=>`<option value="${esc(u.id)}" ${u.id===b.unit?'selected':''}>${esc(u.name)} — ${esc(TYPES[u.type]||'')} — ${esc(flName(f))}</option>`).join('')}</optgroup>`).join('')}</select></label>
  <label>اسم النزيل<input id="fn" value="${esc(b.gname)}"></label>
  <label>من<input id="ff" type="date" value="${esc(b.from)}"></label><label>إلى (يوم الخروج)<input id="ft" type="date" value="${esc(b.to)}"></label>
  <label>الهاتف<input id="fp" inputmode="tel" value="${esc(b.gphone)}"></label><label>رقم البطاقة<input id="fg" value="${esc(b.gid)}"></label>
@@ -433,7 +436,7 @@ function start(){if(started)return;started=true;
  sub('units','units',(a,b)=>(+a.order||0)-(+b.order||0));sub('bookings','bookings');sub('petty','petty');sub('handovers','hand');
  db.collection('users').onSnapshot(s=>{S.people=s.docs.map(d=>({id:d.id,...d.data()}));S.people.forEach(p=>S.names[p.id]=p.name);const me=S.people.find(p=>p.id===S.me);if(me&&me.active===false){firebase.auth().signOut().then(()=>location.reload())}if(me&&(me.role==='admin')!==S.admin){location.reload()}render()},()=>{});
  db.doc('settings/main').onSnapshot(s=>{S.set=s.exists?s.data():null;render()},()=>{});
- if(S.admin){sub('expenses','exp');sub('workers','workers');sub('wpay','wpay');db.doc('fin/main').onSnapshot(s=>{S.fin=s.exists?s.data():null;render()},()=>{})}
+ if(S.admin){sub('expenses','exp');sub('workers','workers');sub('wpay','wpay');}if(S.owner)db.doc('fin/main').onSnapshot(s=>{S.fin=s.exists?s.data():null;render()},()=>{});
  route()}
 const net=()=>{$('#net').style.display=navigator.onLine?'none':'block'};addEventListener('online',net);addEventListener('offline',net);net();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -443,7 +446,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
  firebase.auth().onAuthStateChanged(async u=>{
   if(!u){let first=false;try{first=!(await db.doc('meta/init').get({source:'server'})).exists}catch(e){}return showLogin(first)}
   try{const d=await db.doc('users/'+u.uid).get();if(!d.exists||d.data().active===false){toast('هذا الحساب موقوف أو غير مفعّل');await firebase.auth().signOut();return showLogin(false)}
-   S.me=u.uid;S.admin=d.data().role==='admin';S.names[u.uid]=d.data().name;$('#login').classList.remove('on');start()}catch(e){console.error(e);toast('تعذر تحميل الحساب، تحقق من الاتصال')}
+   S.me=u.uid;S.admin=d.data().role==='admin';S.owner=S.admin&&d.data().owner===true;S.names[u.uid]=d.data().name;$('#login').classList.remove('on');start()}catch(e){console.error(e);toast('تعذر تحميل الحساب، تحقق من الاتصال')}
  });
 })();
 }
